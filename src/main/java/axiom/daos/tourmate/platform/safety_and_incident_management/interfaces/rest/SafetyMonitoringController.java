@@ -13,7 +13,8 @@ import java.util.Map;
 @RequestMapping("/api/v1/locations")
 @Tag(name = "Safety Monitoring", description = "Safety Monitoring and Locations CRUD Endpoints")
 /**
- * Controller class for managing safety monitoring locations, providing RESTful endpoints for creating, retrieving, updating, and deleting location records. This controller uses an in-memory storage mechanism to manage location data.
+ * Controller class for managing safety monitoring locations, providing RESTful endpoints for creating,
+ * retrieving, updating, and deleting location records. This controller uses an in-memory storage mechanism to manage location data.
  */
 public class SafetyMonitoringController {
 
