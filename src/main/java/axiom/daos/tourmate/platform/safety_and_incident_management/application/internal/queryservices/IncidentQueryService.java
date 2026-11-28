@@ -3,7 +3,6 @@ package axiom.daos.tourmate.platform.safety_and_incident_management.application.
 import axiom.daos.tourmate.platform.safety_and_incident_management.domain.model.aggregates.Incident;
 import axiom.daos.tourmate.platform.safety_and_incident_management.domain.persistence.IncidentRepository;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,17 +28,11 @@ public class IncidentQueryService {
         return incidentRepository.findAll();
     }
 
-    public Optional<Incident> getIncidentById(@Nullable Long id) {
-        if (id == null || id <= 0) {
-            return Optional.empty();
-        }
+    public Optional<Incident> getIncidentById(Long id) {
         return incidentRepository.findById(id);
     }
 
-    public Optional<Incident> getIncidentByUuid(@Nullable UUID uuid) {
-        if (uuid == null) {
-            return Optional.empty();
-        }
+    public Optional<Incident> getIncidentByUuid(UUID uuid) {
         return incidentRepository.findAll().stream()
                 .filter(incident -> uuid.equals(incident.getUuid()))
                 .findFirst();
