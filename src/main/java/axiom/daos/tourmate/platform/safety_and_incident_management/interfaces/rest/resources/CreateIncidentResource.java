@@ -9,11 +9,14 @@ import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Date;
+import java.util.UUID;
 
 /**
- * Request payload for creating a new incident reported during a tour.
+ * Request payload for creating or syncing a safety incident reported during a tour.
  */
 public record CreateIncidentResource(
+        @Nullable UUID uuid,
+
         @NotNull(message = "Active tour ID is required")
         @Positive(message = "Active tour ID must be positive")
         Long activeTourId,

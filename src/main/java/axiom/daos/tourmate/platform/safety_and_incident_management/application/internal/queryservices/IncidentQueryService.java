@@ -33,8 +33,6 @@ public class IncidentQueryService {
     }
 
     public Optional<Incident> getIncidentByUuid(UUID uuid) {
-        return incidentRepository.findAll().stream()
-                .filter(incident -> uuid.equals(incident.getUuid()))
-                .findFirst();
+        return incidentRepository.findByUuid(uuid);
     }
 }

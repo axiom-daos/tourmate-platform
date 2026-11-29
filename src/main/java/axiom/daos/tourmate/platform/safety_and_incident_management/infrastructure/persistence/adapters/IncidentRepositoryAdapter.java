@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @NullMarked
 @Repository
@@ -37,6 +38,12 @@ public class IncidentRepositoryAdapter implements IncidentRepository {
     @Override
     public Optional<Incident> findById(Long id) {
         return jpaRepository.findById(id)
+                .map(IncidentPersistenceAssembler::toEntityFromJpaEntity);
+    }
+
+    @Override
+    public Optional<Incident> findByUuid(UUID uuid) {
+        return jpaRepository.findByUuid(uuid)
                 .map(IncidentPersistenceAssembler::toEntityFromJpaEntity);
     }
 

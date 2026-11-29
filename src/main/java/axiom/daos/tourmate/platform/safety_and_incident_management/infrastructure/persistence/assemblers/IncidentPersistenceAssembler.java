@@ -4,8 +4,6 @@ import axiom.daos.tourmate.platform.safety_and_incident_management.domain.model.
 import axiom.daos.tourmate.platform.safety_and_incident_management.infrastructure.persistence.entities.IncidentJpaEntity;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.UUID;
-
 @NullMarked
 public final class IncidentPersistenceAssembler {
 
@@ -34,7 +32,7 @@ public final class IncidentPersistenceAssembler {
         if (incident.getId() != null) {
             entity.setId(incident.getId());
         }
-        entity.setUuid(incident.getUuid() != null ? incident.getUuid() : UUID.randomUUID());
+        entity.setUuid(incident.getUuid());
         entity.setActiveTourId(incident.getActiveTourId());
         entity.setReportedByUserId(incident.getReportedByUserId());
         entity.setDescription(incident.getDescription());

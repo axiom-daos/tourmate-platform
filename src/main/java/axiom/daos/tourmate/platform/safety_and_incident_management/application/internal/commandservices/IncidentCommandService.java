@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
+import java.util.UUID;
 
 /**
  * Application service handling write commands and business rules for incidents.
@@ -40,6 +41,7 @@ public class IncidentCommandService {
 
     @Transactional
     public Result<Incident, ApplicationError> createIncident(
+            @Nullable UUID uuid,
             @Nullable Long activeTourId,
             @Nullable Long reportedByUserId,
             @Nullable String description,
@@ -63,12 +65,34 @@ public class IncidentCommandService {
             return Result.failure(userValidationError);
         }
 
+        // Idempotencia para reintentos de cola offline con el mismo UUID
+        if (uuid != null) {
+            var existingByUuid = incidentRepository.findByUuid(uuid);
+            if (existingByUuid.isPresent()) {
+                Incident existing = existingByUuid.get();
+                return updateIncident(
+                        existing.getId(),
+                        activeTourId,
+                        reportedByUserId,
+                        description,
+                        latitude,
+                        longitude,
+                        reportedAt,
+                        status,
+                        severity,
+                        resolutionNote,
+                        reporterRole
+                );
+            }
+        }
+
         IncidentStatus resolvedStatus = status != null ? status : IncidentStatus.OPEN;
         IncidentSeverity resolvedSeverity = severity != null ? severity : IncidentSeverity.MEDIUM;
         String resolvedRole = reporterRole != null && !reporterRole.isBlank() ? reporterRole : "TOURIST";
 
         try {
             Incident incident = new Incident(
+                    uuid != null ? uuid : UUID.randomUUID(),
                     activeTourId,
                     reportedByUserId,
                     description != null ? description : "",

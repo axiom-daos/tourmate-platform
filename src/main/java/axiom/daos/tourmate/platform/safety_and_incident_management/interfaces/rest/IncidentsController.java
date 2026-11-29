@@ -25,9 +25,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * REST controller exposing CRUD endpoints for tour safety incidents.
+ * REST controller exposing CRUD and offline-sync endpoints for tour safety incidents.
  */
 @NullMarked
 @RestController
@@ -72,10 +73,23 @@ public class IncidentsController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping
-    @Operation(summary = "Create incident", description = "Creates a new safety incident.")
+    @GetMapping("/by-uuid/{uuid}")
+    @Operation(summary = "Get incident by UUID", description = "Retrieves an incident by its offline-sync UUID.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Incident created successfully"),
+            @ApiResponse(responseCode = "200", description = "Incident found"),
+            @ApiResponse(responseCode = "404", description = "Incident not found")
+    })
+    public ResponseEntity<IncidentResource> getIncidentByUuid(@PathVariable UUID uuid) {
+        return incidentQueryService.getIncidentByUuid(uuid)
+                .map(IncidentResourceAssembler::toResourceFromEntity)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping
+    @Operation(summary = "Create or sync incident", description = "Creates a new safety incident or updates an existing one matched by UUID.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Incident created or synced successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid incident data"),
             @ApiResponse(responseCode = "404", description = "Referenced resource not found")
     })
@@ -95,6 +109,7 @@ public class IncidentsController {
         }
 
         var result = incidentCommandService.createIncident(
+                resource.uuid(),
                 resource.activeTourId(),
                 resource.reportedByUserId(),
                 resource.description(),

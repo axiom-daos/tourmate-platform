@@ -43,7 +43,14 @@ public class Incident extends AbstractDomainAggregateRoot<Incident> {
     public Incident(Long activeTourId, Long reportedByUserId, String description,
                     Double latitude, Double longitude, Date reportedAt, IncidentStatus status,
                     IncidentSeverity severity, String resolutionNote, String reporterRole) {
-        this.uuid = UUID.randomUUID();
+        this(UUID.randomUUID(), activeTourId, reportedByUserId, description, latitude, longitude,
+                reportedAt, status, severity, resolutionNote, reporterRole);
+    }
+
+    public Incident(UUID uuid, Long activeTourId, Long reportedByUserId, String description,
+                    Double latitude, Double longitude, Date reportedAt, IncidentStatus status,
+                    IncidentSeverity severity, String resolutionNote, String reporterRole) {
+        this.uuid = uuid;
         this.activeTourId = activeTourId;
         this.reportedByUserId = reportedByUserId;
         this.description = description;
@@ -60,10 +67,9 @@ public class Incident extends AbstractDomainAggregateRoot<Incident> {
                                         String description, Double latitude, Double longitude, Date reportedAt,
                                         IncidentStatus status, IncidentSeverity severity, String resolutionNote,
                                         String reporterRole) {
-        var incident = new Incident(activeTourId, reportedByUserId, description, latitude, longitude,
+        var incident = new Incident(uuid, activeTourId, reportedByUserId, description, latitude, longitude,
                 reportedAt, status, severity, resolutionNote, reporterRole);
         incident.id = id;
-        incident.uuid = uuid;
         return incident;
     }
 
