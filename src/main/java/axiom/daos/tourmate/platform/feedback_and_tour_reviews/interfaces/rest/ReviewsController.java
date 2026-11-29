@@ -9,12 +9,16 @@ import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.comma
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetAllReviewsQuery;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetReviewByIdQuery;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetReviewsByTourIdQuery;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetTourReviewStatisticsQuery;
 
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.support.ReviewActorResolver;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.resources.CreateReviewResource;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.resources.UpdateReviewResource;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.resources.TourReviewStatisticsResource;
 
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.transform.CreateReviewCommandFromResourceAssembler;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.transform.ReviewResourceFromEntityAssembler;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.transform.TourReviewStatisticsResourceFromEntityAssembler;
 
 import axiom.daos.tourmate.platform.shared.application.result.ApplicationError;
 import axiom.daos.tourmate.platform.shared.application.result.Result;
@@ -29,6 +33,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.function.Supplier;
 
@@ -45,13 +51,16 @@ public class ReviewsController {
 
     private final ReviewCommandService commandService;
     private final ReviewQueryService queryService;
+    private final ReviewActorResolver actorResolver;
 
     public ReviewsController(
             ReviewCommandService commandService,
-            ReviewQueryService queryService
+            ReviewQueryService queryService,
+            ReviewActorResolver actorResolver
     ) {
         this.commandService = commandService;
         this.queryService = queryService;
+        this.actorResolver = actorResolver;
     }
 
     /**
@@ -106,15 +115,46 @@ public class ReviewsController {
     }
 
     /**
+     * Obtiene las estadísticas de calificaciones de un tour.
+     */
+    @GetMapping("/tour/{tourId}/statistics")
+    @Operation(summary = "Get review statistics by tour ID")
+    public ResponseEntity<?> getTourReviewStatistics(
+            @PathVariable Long tourId
+    ) {
+        return executeSafely(() -> {
+            var statistics = queryService.handle(
+                    new GetTourReviewStatisticsQuery(tourId)
+            );
+
+            TourReviewStatisticsResource resource =
+                    TourReviewStatisticsResourceFromEntityAssembler
+                            .toResourceFromEntity(statistics);
+
+            return ResponseEntity.ok(resource);
+        });
+    }
+
+    /**
      * Registra una nueva reseña.
      */
     @PostMapping
-    @Operation(summary = "Create a new review")
+    @Operation(summary = "Create a new review", description = "Requires an authenticated tourist publishing with their own user ID.")
     public ResponseEntity<?> createReview(
             @RequestBody CreateReviewResource resource
     ) {
 
         return executeSafely(() -> {
+
+            var actorId = actorResolver.resolveTouristId();
+            if (actorId.isEmpty()) {
+                return touristAccessDenied();
+            }
+
+            // Never allow a tourist to publish on behalf of another user.
+            if (!actorId.get().equals(resource.userId())) {
+                return forbidden("Solo puedes publicar reseñas con tu propio usuario.");
+            }
 
             var command = CreateReviewCommandFromResourceAssembler
                     .toCommandFromResource(resource);
@@ -134,13 +174,27 @@ public class ReviewsController {
      * Actualiza solamente la calificación.
      */
     @PutMapping("/{reviewId}")
-    @Operation(summary = "Update a review")
+    @Operation(summary = "Update a review", description = "Only the authenticated tourist who owns the review can update it.")
     public ResponseEntity<?> updateReview(
             @PathVariable Long reviewId,
             @RequestBody UpdateReviewResource resource
     ) {
 
         return executeSafely(() -> {
+
+            var actorId = actorResolver.resolveTouristId();
+            if (actorId.isEmpty()) {
+                return touristAccessDenied();
+            }
+
+            var review = queryService.handle(new GetReviewByIdQuery(reviewId));
+            if (review.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+
+            if (!actorId.get().equals(review.get().getUserId())) {
+                return forbidden("Solo puedes gestionar tus propias reseñas.");
+            }
 
             UpdateReviewCommand command = new UpdateReviewCommand(
                     reviewId,
@@ -164,12 +218,26 @@ public class ReviewsController {
      * Elimina una reseña y sus comentarios asociados.
      */
     @DeleteMapping("/{reviewId}")
-    @Operation(summary = "Delete a review")
+    @Operation(summary = "Delete a review", description = "Only the authenticated tourist who owns the review can delete it.")
     public ResponseEntity<?> deleteReview(
             @PathVariable Long reviewId
     ) {
 
         return executeSafely(() -> {
+
+            var actorId = actorResolver.resolveTouristId();
+            if (actorId.isEmpty()) {
+                return touristAccessDenied();
+            }
+
+            var review = queryService.handle(new GetReviewByIdQuery(reviewId));
+            if (review.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+
+            if (!actorId.get().equals(review.get().getUserId())) {
+                return forbidden("Solo puedes gestionar tus propias reseñas.");
+            }
 
             var result = commandService.handle(
                     new DeleteReviewCommand(reviewId)
@@ -182,6 +250,30 @@ public class ReviewsController {
 
             return ResponseEntity.noContent().build();
         });
+    }
+
+    /**
+     * Distinguishes missing authentication from insufficient permissions.
+     */
+    private ResponseEntity<?> touristAccessDenied() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            var problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.UNAUTHORIZED,
+                    "Debes iniciar sesión para gestionar reseñas."
+            );
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
+        }
+
+        return forbidden("Solo los turistas autenticados pueden gestionar reseñas.");
+    }
+
+    private ResponseEntity<?> forbidden(String reason) {
+        return ProblemDetailFromApplicationErrorAssembler.toResponseFromApplicationError(
+                ApplicationError.forbidden("Review", reason)
+        );
     }
 
     /**

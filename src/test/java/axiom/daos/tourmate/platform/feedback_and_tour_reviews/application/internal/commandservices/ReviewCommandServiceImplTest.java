@@ -1,6 +1,6 @@
-
 package axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.internal.commandservices;
 
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.acl.ReviewEligibilityService;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.aggregates.Review;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.commands.CreateReviewCommand;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.commands.UpdateReviewCommand;
@@ -34,18 +34,25 @@ class ReviewCommandServiceImplTest {
     @Mock
     private CommentRepository commentRepository;
 
+    @Mock
+    private ReviewEligibilityService reviewEligibilityService;
+
     private ReviewCommandServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new ReviewCommandServiceImpl(
                 reviewRepository,
-                commentRepository
+                commentRepository,
+                reviewEligibilityService
         );
     }
 
     @Test
     void shouldCreateReviewSuccessfully() {
+        when(reviewEligibilityService.canReview(1L, 3L))
+                .thenReturn(true);
+
         Review saved = Review.reconstitute(
                 9L, 1L, 3L, 0, Instant.now()
         );
@@ -67,6 +74,7 @@ class ReviewCommandServiceImplTest {
         verify(reviewRepository)
                 .existsByUserIdAndTourId(1L, 3L);
 
+        verify(reviewEligibilityService).canReview(1L, 3L);
         verify(reviewRepository).save(any(Review.class));
     }
 
@@ -81,12 +89,16 @@ class ReviewCommandServiceImplTest {
 
         assertEquals("REVIEW_CONFLICT", getError(result).code());
 
+        verifyNoInteractions(reviewEligibilityService);
         verify(reviewRepository, never())
                 .save(any(Review.class));
     }
 
     @Test
     void shouldHandleDatabaseDuplicateConflict() {
+        when(reviewEligibilityService.canReview(1L, 3L))
+                .thenReturn(true);
+
         when(reviewRepository.save(any(Review.class)))
                 .thenThrow(
                         new DataIntegrityViolationException(
@@ -104,6 +116,9 @@ class ReviewCommandServiceImplTest {
 
     @Test
     void shouldHandleOtherDatabaseErrors() {
+        when(reviewEligibilityService.canReview(1L, 3L))
+                .thenReturn(true);
+
         when(reviewRepository.save(any(Review.class)))
                 .thenThrow(
                         new DataIntegrityViolationException(
@@ -234,6 +249,33 @@ class ReviewCommandServiceImplTest {
 
         verify(reviewRepository, never())
                 .deleteById(any());
+    }
+
+    @Test
+    void shouldRejectReviewWhenTouristIsNotEligible() {
+        when(reviewEligibilityService.canReview(1L, 3L))
+                .thenReturn(false);
+
+        var result = service.handle(
+                new CreateReviewCommand(1L, 3L, 5)
+        );
+
+        assertEquals("BUSINESS_RULE_VIOLATION", getError(result).code());
+        verify(reviewEligibilityService).canReview(1L, 3L);
+        verify(reviewRepository, never()).save(any(Review.class));
+    }
+
+    @Test
+    void shouldHandleEligibilityServiceFailure() {
+        when(reviewEligibilityService.canReview(1L, 3L))
+                .thenThrow(new IllegalStateException("Monitoring unavailable"));
+
+        var result = service.handle(
+                new CreateReviewCommand(1L, 3L, 5)
+        );
+
+        assertEquals("UNEXPECTED_ERROR", getError(result).code());
+        verify(reviewRepository, never()).save(any(Review.class));
     }
 
     private static <T> ApplicationError getError(

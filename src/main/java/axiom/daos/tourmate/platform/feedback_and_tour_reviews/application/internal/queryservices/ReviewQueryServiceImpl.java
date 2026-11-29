@@ -1,4 +1,3 @@
-
 package axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.internal.queryservices;
 
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.queryservices.ReviewQueryService;
@@ -6,6 +5,8 @@ import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.aggre
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetAllReviewsQuery;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetReviewByIdQuery;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetReviewsByTourIdQuery;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetTourReviewStatisticsQuery;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.valueobjects.TourReviewStatistics;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.repositories.ReviewRepository;
 
 import org.springframework.stereotype.Service;
@@ -79,6 +80,29 @@ public class ReviewQueryServiceImpl implements ReviewQueryService {
 
         return reviewRepository.findByTourId(
                 query.tourId()
+        );
+    }
+
+    /**
+     * Obtiene las estadísticas de calificaciones de un tour.
+     */
+    @Override
+    public TourReviewStatistics handle(
+            GetTourReviewStatisticsQuery query
+    ) {
+
+        Objects.requireNonNull(
+                query,
+                "La consulta de estadísticas es obligatoria."
+        );
+
+        var reviews = reviewRepository.findByTourId(
+                query.tourId()
+        );
+
+        return TourReviewStatistics.fromReviews(
+                query.tourId(),
+                reviews
         );
     }
 }
