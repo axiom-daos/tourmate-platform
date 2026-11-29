@@ -6,6 +6,7 @@ import axiom.daos.tourmate.platform.safety_and_incident_management.domain.model.
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Date;
+import java.util.UUID;
 
 @NullMarked
 /**
@@ -13,6 +14,7 @@ import java.util.Date;
  */
 public class Incident extends AbstractDomainAggregateRoot<Incident> {
     private Long id;
+    private UUID uuid;
     private Long activeTourId;
     private Long reportedByUserId;
     private String description;
@@ -41,6 +43,14 @@ public class Incident extends AbstractDomainAggregateRoot<Incident> {
     public Incident(Long activeTourId, Long reportedByUserId, String description,
                     Double latitude, Double longitude, Date reportedAt, IncidentStatus status,
                     IncidentSeverity severity, String resolutionNote, String reporterRole) {
+        this(UUID.randomUUID(), activeTourId, reportedByUserId, description, latitude, longitude,
+                reportedAt, status, severity, resolutionNote, reporterRole);
+    }
+
+    public Incident(UUID uuid, Long activeTourId, Long reportedByUserId, String description,
+                    Double latitude, Double longitude, Date reportedAt, IncidentStatus status,
+                    IncidentSeverity severity, String resolutionNote, String reporterRole) {
+        this.uuid = uuid;
         this.activeTourId = activeTourId;
         this.reportedByUserId = reportedByUserId;
         this.description = description;
@@ -53,11 +63,11 @@ public class Incident extends AbstractDomainAggregateRoot<Incident> {
         this.reporterRole = reporterRole != null ? reporterRole : "TOURIST";
     }
 
-    public static Incident reconstitute(Long id, Long activeTourId, Long reportedByUserId,
+    public static Incident reconstitute(Long id, UUID uuid, Long activeTourId, Long reportedByUserId,
                                         String description, Double latitude, Double longitude, Date reportedAt,
                                         IncidentStatus status, IncidentSeverity severity, String resolutionNote,
                                         String reporterRole) {
-        var incident = new Incident(activeTourId, reportedByUserId, description, latitude, longitude,
+        var incident = new Incident(uuid, activeTourId, reportedByUserId, description, latitude, longitude,
                 reportedAt, status, severity, resolutionNote, reporterRole);
         incident.id = id;
         return incident;
@@ -65,6 +75,7 @@ public class Incident extends AbstractDomainAggregateRoot<Incident> {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public UUID getUuid() { return uuid; }
     public Long getActiveTourId() { return activeTourId; }
     public Long getReportedByUserId() { return reportedByUserId; }
     public String getDescription() { return description; }

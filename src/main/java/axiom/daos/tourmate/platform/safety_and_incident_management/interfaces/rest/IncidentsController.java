@@ -8,48 +8,64 @@ import axiom.daos.tourmate.platform.safety_and_incident_management.interfaces.re
 import axiom.daos.tourmate.platform.safety_and_incident_management.interfaces.rest.resources.IncidentResource;
 import axiom.daos.tourmate.platform.safety_and_incident_management.interfaces.rest.resources.UpdateIncidentResource;
 import axiom.daos.tourmate.platform.safety_and_incident_management.interfaces.rest.transform.IncidentResourceAssembler;
+import axiom.daos.tourmate.platform.shared.application.result.ApplicationError;
+import axiom.daos.tourmate.platform.shared.application.result.Result;
+import axiom.daos.tourmate.platform.shared.interfaces.rest.transform.ProblemDetailFromApplicationErrorAssembler;
+import axiom.daos.tourmate.platform.shared.interfaces.rest.transform.ResponseEntityAssembler;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.UUID;
 
+/**
+ * REST controller exposing CRUD and offline-sync endpoints for tour safety incidents.
+ */
 @NullMarked
 @RestController
 @RequestMapping("/api/v1/incidents")
 @Tag(name = "Incidents", description = "Available Incident Management CRUD Endpoints")
-/**
- * Controller class for managing incidents, providing RESTful endpoints for creating, retrieving, updating, and deleting incidents.
- */
 public class IncidentsController {
 
     private final IncidentCommandService incidentCommandService;
     private final IncidentQueryService incidentQueryService;
 
-    public IncidentsController(IncidentCommandService incidentCommandService, IncidentQueryService incidentQueryService) {
+    public IncidentsController(
+            IncidentCommandService incidentCommandService,
+            IncidentQueryService incidentQueryService
+    ) {
         this.incidentCommandService = incidentCommandService;
         this.incidentQueryService = incidentQueryService;
     }
 
     @GetMapping
-    /**
-     * Retrieves all incidents and returns them as a list of IncidentResource representations.
-     */
+    @Operation(summary = "Get all incidents", description = "Retrieves all registered tour incidents.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Incidents retrieved successfully")
+    })
     public ResponseEntity<List<IncidentResource>> getAllIncidents() {
         var incidents = incidentQueryService.getAllIncidents();
         var resources = incidents.stream()
                 .map(IncidentResourceAssembler::toResourceFromEntity)
-                .collect(Collectors.toList());
+                .toList();
         return ResponseEntity.ok(resources);
     }
 
     @GetMapping("/{id}")
-    /**
-     * Retrieves an incident by its ID and returns it as an IncidentResource. If the incident is not found, returns a 404 Not Found response.
-     */
+    @Operation(summary = "Get incident by ID", description = "Retrieves an incident by its unique identifier.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Incident found"),
+            @ApiResponse(responseCode = "404", description = "Incident not found")
+    })
     public ResponseEntity<IncidentResource> getIncidentById(@PathVariable Long id) {
         return incidentQueryService.getIncidentById(id)
                 .map(IncidentResourceAssembler::toResourceFromEntity)
@@ -57,38 +73,88 @@ public class IncidentsController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/by-uuid/{uuid}")
+    @Operation(summary = "Get incident by UUID", description = "Retrieves an incident by its offline-sync UUID.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Incident found"),
+            @ApiResponse(responseCode = "404", description = "Incident not found")
+    })
+    public ResponseEntity<IncidentResource> getIncidentByUuid(@PathVariable UUID uuid) {
+        return incidentQueryService.getIncidentByUuid(uuid)
+                .map(IncidentResourceAssembler::toResourceFromEntity)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping
-    /**
-     * Creates a new incident based on the provided CreateIncidentResource payload.
-     * @param resource
-     * @return
-     */
-    public ResponseEntity<IncidentResource> createIncident(@RequestBody CreateIncidentResource resource) {
-        var createdIncident = incidentCommandService.createIncident(
+    @Operation(summary = "Create or sync incident", description = "Creates a new safety incident or updates an existing one matched by UUID.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Incident created or synced successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid incident data"),
+            @ApiResponse(responseCode = "404", description = "Referenced resource not found")
+    })
+    public ResponseEntity<?> createIncident(@Valid @RequestBody CreateIncidentResource resource) {
+        var statusResult = parseEnumOrNull(resource.status(), IncidentStatus.class, "status");
+        if (statusResult.isFailure()) {
+            return ProblemDetailFromApplicationErrorAssembler.toResponseFromApplicationError(
+                    ((Result.Failure<@Nullable IncidentStatus, ApplicationError>) statusResult).error()
+            );
+        }
+
+        var severityResult = parseEnumOrNull(resource.severity(), IncidentSeverity.class, "severity");
+        if (severityResult.isFailure()) {
+            return ProblemDetailFromApplicationErrorAssembler.toResponseFromApplicationError(
+                    ((Result.Failure<@Nullable IncidentSeverity, ApplicationError>) severityResult).error()
+            );
+        }
+
+        var result = incidentCommandService.createIncident(
+                resource.uuid(),
                 resource.activeTourId(),
                 resource.reportedByUserId(),
                 resource.description(),
                 resource.latitude(),
                 resource.longitude(),
                 resource.reportedAt(),
-                resource.status() != null ? IncidentStatus.valueOf(resource.status()) : null,
-                resource.severity() != null ? IncidentSeverity.valueOf(resource.severity()) : null,
+                ((Result.Success<@Nullable IncidentStatus, ApplicationError>) statusResult).value(),
+                ((Result.Success<@Nullable IncidentSeverity, ApplicationError>) severityResult).value(),
                 resource.resolutionNote(),
                 resource.reporterRole()
         );
-        var createdResource = IncidentResourceAssembler.toResourceFromEntity(createdIncident);
-        return ResponseEntity.status(HttpStatus.CREATED).body(createdResource);
+
+        return ResponseEntityAssembler.toResponseEntityFromResult(
+                result,
+                IncidentResourceAssembler::toResourceFromEntity,
+                HttpStatus.CREATED
+        );
     }
 
     @PutMapping("/{id}")
-    /**
-     * Updates an existing incident.
-     * @param id
-     * @param resource
-     * @return
-     */
-    public ResponseEntity<IncidentResource> updateIncident(@PathVariable Long id, @RequestBody UpdateIncidentResource resource) {
-        var updatedIncidentOpt = incidentCommandService.updateIncident(
+    @Operation(summary = "Update incident", description = "Updates an existing incident by its ID.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Incident updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid incident data"),
+            @ApiResponse(responseCode = "404", description = "Incident not found")
+    })
+    public ResponseEntity<?> updateIncident(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateIncidentResource resource
+    ) {
+        var statusResult = parseEnumOrNull(resource.status(), IncidentStatus.class, "status");
+        if (statusResult.isFailure()) {
+            return ProblemDetailFromApplicationErrorAssembler.toResponseFromApplicationError(
+                    ((Result.Failure<@Nullable IncidentStatus, ApplicationError>) statusResult).error()
+            );
+        }
+
+        var severityResult = parseEnumOrNull(resource.severity(), IncidentSeverity.class, "severity");
+        if (severityResult.isFailure()) {
+            return ProblemDetailFromApplicationErrorAssembler.toResponseFromApplicationError(
+                    ((Result.Failure<@Nullable IncidentSeverity, ApplicationError>) severityResult).error()
+            );
+        }
+
+        var result = incidentCommandService.updateIncident(
                 id,
                 resource.activeTourId(),
                 resource.reportedByUserId(),
@@ -96,29 +162,54 @@ public class IncidentsController {
                 resource.latitude(),
                 resource.longitude(),
                 resource.reportedAt(),
-                resource.status() != null ? IncidentStatus.valueOf(resource.status()) : IncidentStatus.OPEN,
-                resource.severity() != null ? IncidentSeverity.valueOf(resource.severity()) : IncidentSeverity.MEDIUM,
+                ((Result.Success<@Nullable IncidentStatus, ApplicationError>) statusResult).value(),
+                ((Result.Success<@Nullable IncidentSeverity, ApplicationError>) severityResult).value(),
                 resource.resolutionNote(),
-                resource.reporterRole() != null ? resource.reporterRole() : "TOURIST"
+                resource.reporterRole()
         );
 
-        return updatedIncidentOpt
-                .map(IncidentResourceAssembler::toResourceFromEntity)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntityAssembler.toResponseEntityFromResult(
+                result,
+                IncidentResourceAssembler::toResourceFromEntity,
+                HttpStatus.OK
+        );
     }
 
     @DeleteMapping("/{id}")
-/**
-     * Deletes an existing incident by its ID.
-     * @param id
-     * @return
-     */
-    public ResponseEntity<Void> deleteIncident(@PathVariable Long id) {
-        boolean deleted = incidentCommandService.deleteIncident(id);
-        if (!deleted) {
-            return ResponseEntity.notFound().build();
+    @Operation(summary = "Delete incident", description = "Deletes an existing incident by its ID.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Incident deleted successfully"),
+            @ApiResponse(responseCode = "404", description = "Incident not found")
+    })
+    public ResponseEntity<?> deleteIncident(@PathVariable Long id) {
+        var result = incidentCommandService.deleteIncident(id);
+        return switch (result) {
+            case Result.Success<Void, ApplicationError> _ -> ResponseEntity.noContent().build();
+            case Result.Failure<Void, ApplicationError> failure ->
+                    ProblemDetailFromApplicationErrorAssembler.toResponseFromApplicationError(failure.error());
+        };
+    }
+
+    private static <E extends Enum<E>> Result<@Nullable E, ApplicationError> parseEnumOrNull(
+            @Nullable String rawValue,
+            Class<E> enumClass,
+            String fieldName
+    ) {
+        if (rawValue == null || rawValue.isBlank()) {
+            return Result.success(null);
         }
-        return ResponseEntity.noContent().build();
+        String normalized = rawValue.trim().toUpperCase();
+        for (E constant : enumClass.getEnumConstants()) {
+            if (constant.name().equals(normalized)) {
+                return Result.success(constant);
+            }
+        }
+        String allowedValues = String.join(", ", Arrays.stream(enumClass.getEnumConstants()).map(Enum::name).toList());
+        return Result.failure(
+                ApplicationError.validationError(
+                        fieldName,
+                        "Invalid %s '%s'. Allowed values: %s".formatted(fieldName, rawValue, allowedValues)
+                )
+        );
     }
 }
