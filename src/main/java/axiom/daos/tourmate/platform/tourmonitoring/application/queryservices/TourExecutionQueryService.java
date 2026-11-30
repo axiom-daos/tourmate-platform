@@ -70,8 +70,18 @@ public interface TourExecutionQueryService {
             Long touristId,
             Long bookingId,
             ParticipantAttendanceStatus status,
-            Instant checkedInAt
+            Instant checkedInAt,
+            String touristName
     ) {
+        public ParticipantItemView(
+                Long participantId,
+                Long touristId,
+                Long bookingId,
+                ParticipantAttendanceStatus status,
+                Instant checkedInAt
+        ) {
+            this(participantId, touristId, bookingId, status, checkedInAt, null);
+        }
     }
 
     record ParticipantsStatusView(

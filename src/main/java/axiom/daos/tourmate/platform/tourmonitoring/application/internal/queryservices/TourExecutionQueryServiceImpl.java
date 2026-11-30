@@ -1,5 +1,6 @@
 package axiom.daos.tourmate.platform.tourmonitoring.application.internal.queryservices;
 
+import axiom.daos.tourmate.platform.profiles.interfaces.acl.ProfilesContextFacade;
 import axiom.daos.tourmate.platform.shared.application.result.ApplicationError;
 import axiom.daos.tourmate.platform.shared.application.result.Result;
 import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourRepository;
@@ -12,6 +13,7 @@ import axiom.daos.tourmate.platform.tourmonitoring.domain.model.valueobjects.Tou
 import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.entities.ActiveTourPersistenceEntity;
 import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.entities.TourExecutionPersistenceEntity;
 import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.repositories.ActiveTourPersistenceRepository;
+import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.repositories.ParticipantPersistenceRepository;
 import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.repositories.TourExecutionPersistenceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -42,12 +44,14 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
     private final TourExecutionAccessPolicy accessPolicy;
     private final ActiveTourPersistenceRepository activeTourPersistenceRepository;
     private final TourRepository tourRepository;
+    private final ParticipantPersistenceRepository participantPersistenceRepository;
+    private final ProfilesContextFacade profilesContextFacade;
 
     public TourExecutionQueryServiceImpl(
             TourExecutionPersistenceRepository persistenceRepository,
             TourExecutionAccessPolicy accessPolicy
     ) {
-        this(persistenceRepository, accessPolicy, null, null);
+        this(persistenceRepository, accessPolicy, null, null, null, null);
     }
 
     public TourExecutionQueryServiceImpl(
@@ -55,7 +59,16 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
             TourExecutionAccessPolicy accessPolicy,
             ActiveTourPersistenceRepository activeTourPersistenceRepository
     ) {
-        this(persistenceRepository, accessPolicy, activeTourPersistenceRepository, null);
+        this(persistenceRepository, accessPolicy, activeTourPersistenceRepository, null, null, null);
+    }
+
+    public TourExecutionQueryServiceImpl(
+            TourExecutionPersistenceRepository persistenceRepository,
+            TourExecutionAccessPolicy accessPolicy,
+            ActiveTourPersistenceRepository activeTourPersistenceRepository,
+            TourRepository tourRepository
+    ) {
+        this(persistenceRepository, accessPolicy, activeTourPersistenceRepository, tourRepository, null, null);
     }
 
     @Autowired
@@ -63,12 +76,16 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
             TourExecutionPersistenceRepository persistenceRepository,
             TourExecutionAccessPolicy accessPolicy,
             ActiveTourPersistenceRepository activeTourPersistenceRepository,
-            TourRepository tourRepository
+            TourRepository tourRepository,
+            ParticipantPersistenceRepository participantPersistenceRepository,
+            ProfilesContextFacade profilesContextFacade
     ) {
         this.persistenceRepository = persistenceRepository;
         this.accessPolicy = accessPolicy;
         this.activeTourPersistenceRepository = activeTourPersistenceRepository;
         this.tourRepository = tourRepository;
+        this.participantPersistenceRepository = participantPersistenceRepository;
+        this.profilesContextFacade = profilesContextFacade;
     }
 
     @Override
@@ -160,13 +177,7 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
             ));
         }
         List<ParticipantItemView> participants = entity.getParticipants().stream()
-                .map(p -> new ParticipantItemView(
-                        p.getParticipantId(),
-                        p.getTouristId(),
-                        p.getBookingId(),
-                        p.getStatus(),
-                        p.getCheckedInAt()
-                ))
+                .map(this::toParticipantItemView)
                 .toList();
 
         int present = (int) participants.stream().filter(p -> p.status() == ParticipantAttendanceStatus.PRESENT).count();
@@ -384,13 +395,7 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
                 .orElse(0L);
 
         List<ParticipantItemView> participants = entity.getParticipants().stream()
-                .map(p -> new ParticipantItemView(
-                        p.getParticipantId(),
-                        p.getTouristId(),
-                        p.getBookingId(),
-                        p.getStatus(),
-                        p.getCheckedInAt()
-                ))
+                .map(this::toParticipantItemView)
                 .toList();
 
         List<IncidentView> incidents = entity.getIncidents().stream()
@@ -501,6 +506,26 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
 
         CheckpointView nextCheckpoint = checkpoints.isEmpty() ? null : checkpoints.getFirst();
 
+        List<ParticipantItemView> participants = List.of();
+        if (participantPersistenceRepository != null) {
+            participants = participantPersistenceRepository.findAll().stream()
+                    .filter(p -> p.getTourScheduleId() != null
+                            && scheduleId.equals(p.getTourScheduleId().tourScheduleId()))
+                    .map(p -> {
+                        Long profileOrUserId = p.getProfileId() != null ? p.getProfileId().profileId() : 0L;
+                        Instant joinedAt = parseJoinedAt(p.getJoinedAt(), now);
+                        return new ParticipantItemView(
+                                p.getId(),
+                                profileOrUserId,
+                                scheduleId,
+                                ParticipantAttendanceStatus.PRESENT,
+                                joinedAt,
+                                resolveTouristFullName(profileOrUserId)
+                        );
+                    })
+                    .toList();
+        }
+
         return new TourExecutionLiveView(
                 at.getId(),
                 tourId,
@@ -517,10 +542,41 @@ public class TourExecutionQueryServiceImpl implements TourExecutionQueryService 
                 0L,
                 nextCheckpoint,
                 checkpoints,
-                List.of(),
+                participants,
                 List.of(),
                 List.of()
         );
+    }
+
+    private ParticipantItemView toParticipantItemView(TourExecutionPersistenceEntity.ParticipantStatusEmbeddable p) {
+        return new ParticipantItemView(
+                p.getParticipantId(),
+                p.getTouristId(),
+                p.getBookingId(),
+                p.getStatus(),
+                p.getCheckedInAt(),
+                resolveTouristFullName(p.getTouristId())
+        );
+    }
+
+    private String resolveTouristFullName(Long touristOrProfileId) {
+        if (profilesContextFacade == null || touristOrProfileId == null || touristOrProfileId < 1) {
+            return null;
+        }
+        return profilesContextFacade.fetchFullNameByUserId(touristOrProfileId)
+                .or(() -> profilesContextFacade.fetchFullNameByProfileId(touristOrProfileId))
+                .orElse(null);
+    }
+
+    private static Instant parseJoinedAt(String raw, Instant fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Instant.parse(raw);
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     private Long resolveTourIdFromSchedule(Long scheduleId) {

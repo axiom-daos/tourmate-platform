@@ -11,6 +11,8 @@ import axiom.daos.tourmate.platform.profiles.domain.model.valueobjects.UserId;
 import axiom.daos.tourmate.platform.shared.application.result.Result;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 /**
  * ACL facade that exposes Profiles bounded context capabilities to other bounded contexts.
  */
@@ -93,5 +95,39 @@ public class ProfilesContextFacade {
             return false;
         }
         return profileQueryService.handle(new GetProfileByIdQuery(profileId)).isPresent();
+    }
+
+    /**
+     * Fetches the full name of a person by their associated IAM user identifier.
+     *
+     * @param userId The IAM user identifier.
+     * @return An {@link Optional} containing the formatted full name if found.
+     */
+    public Optional<String> fetchFullNameByUserId(Long userId) {
+        if (userId == null || userId < 1) {
+            return Optional.empty();
+        }
+        try {
+            return profileQueryService.handle(new GetProfileByUserIdQuery(new UserId(userId)))
+                    .map(profile -> profile.getFullName().trim())
+                    .filter(name -> !name.isEmpty());
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Fetches the full name of a person by their profile identifier.
+     *
+     * @param profileId The profile identifier.
+     * @return An {@link Optional} containing the formatted full name if found.
+     */
+    public Optional<String> fetchFullNameByProfileId(Long profileId) {
+        if (profileId == null || profileId < 1) {
+            return Optional.empty();
+        }
+        return profileQueryService.handle(new GetProfileByIdQuery(profileId))
+                .map(profile -> profile.getFullName().trim())
+                .filter(name -> !name.isEmpty());
     }
 }
