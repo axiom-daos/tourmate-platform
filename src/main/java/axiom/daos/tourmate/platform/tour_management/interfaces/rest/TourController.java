@@ -5,10 +5,7 @@ import axiom.daos.tourmate.platform.shared.interfaces.rest.transform.ResponseEnt
 import axiom.daos.tourmate.platform.tour_management.application.commandservices.TourCommandService;
 import axiom.daos.tourmate.platform.tour_management.application.queryservices.TourQueryService;
 import axiom.daos.tourmate.platform.tour_management.domain.model.aggregates.Tour;
-import axiom.daos.tourmate.platform.tour_management.domain.model.commands.AddCheckpointToTourCommand;
-import axiom.daos.tourmate.platform.tour_management.domain.model.commands.DeleteTourCommand;
-import axiom.daos.tourmate.platform.tour_management.domain.model.commands.MakeTourUnavailableCommand;
-import axiom.daos.tourmate.platform.tour_management.domain.model.commands.PublishTourCommand;
+import axiom.daos.tourmate.platform.tour_management.domain.model.commands.*;
 import axiom.daos.tourmate.platform.tour_management.domain.model.queries.GetAllToursQuery;
 import axiom.daos.tourmate.platform.tour_management.domain.model.queries.GetTourByIdQuery;
 import axiom.daos.tourmate.platform.tour_management.interfaces.rest.resources.AddCheckpointResource;
@@ -100,6 +97,34 @@ public class TourController {
                 result,
                 TourResourceFromEntityAssembler::toResourceFromEntity,
                 HttpStatus.CREATED
+        );
+    }
+
+    @DeleteMapping("/{tourId}/checkpoints/{checkpointId}")
+    @Operation(summary = "Delete a checkpoint", description = "Delete a existing checkpoint")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Checkpoint deleted successfully"
+
+            ),
+            @ApiResponse(responseCode =  "400", description = "Invalid input data"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized - JWT token required"),
+            @ApiResponse(responseCode = "403", description = "Forbidden - Insufficient permissions"),
+            @ApiResponse(responseCode = "404", description = "Checkpoint not found")
+    })
+    public ResponseEntity<?> deleteCheckpoint(
+            @PathVariable Long tourId, @PathVariable Long checkpointId
+    ) {
+
+        var deleteCheckpointCommand = new DeleteCheckpointCommand(tourId, checkpointId);
+        var result = this.tourCommandService.handle(deleteCheckpointCommand)
+                .map(_ -> new MessageResource("Checkpoint deleted successfully"));
+
+        return ResponseEntityAssembler.toResponseEntityFromResult(
+                result,
+                message -> message,
+                HttpStatus.NO_CONTENT
         );
     }
 
