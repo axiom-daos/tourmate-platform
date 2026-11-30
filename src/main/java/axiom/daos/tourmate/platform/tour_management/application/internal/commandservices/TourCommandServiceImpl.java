@@ -6,6 +6,7 @@ import axiom.daos.tourmate.platform.tour_management.application.commandservices.
 import axiom.daos.tourmate.platform.tour_management.domain.model.aggregates.Tour;
 import axiom.daos.tourmate.platform.tour_management.domain.model.commands.*;
 import axiom.daos.tourmate.platform.tour_management.domain.model.entities.Checkpoint;
+import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.CheckpointId;
 import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourRepository;
 import org.springframework.stereotype.Service;
 
@@ -98,6 +99,26 @@ public class TourCommandServiceImpl implements TourCommandService {
             return Result.failure(ApplicationError.unexpected("add-checkpoint", e.getMessage()));
         }
 
+    }
+
+    @Override
+    public Result<Long, ApplicationError> handle(DeleteCheckpointCommand command) {
+
+        var result = this.tourRepository.findById(command.tourId());
+
+        if(result.isEmpty()) {
+            return Result.failure(ApplicationError.notFound("Tour", command.tourId().toString()));
+        }
+
+        var tour = result.get();
+
+        try {
+            tour.removeCheckpoint(new CheckpointId(command.checkpointId()));
+            this.tourRepository.save(tour);
+            return Result.success(command.checkpointId());
+        } catch (Exception e) {
+            return Result.failure(ApplicationError.unexpected("delete-checkpoint", e.getMessage()));
+        }
     }
 
     @Override
