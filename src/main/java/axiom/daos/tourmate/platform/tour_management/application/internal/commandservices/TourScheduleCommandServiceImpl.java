@@ -7,7 +7,9 @@ import axiom.daos.tourmate.platform.tour_management.application.internal.outboun
 import axiom.daos.tourmate.platform.tour_management.domain.model.aggregates.TourSchedule;
 import axiom.daos.tourmate.platform.tour_management.domain.model.commands.*;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.DepartureDateTime;
+import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.TourId;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.UserId;
+import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourRepository;
 import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourScheduleRepository;
 import org.springframework.stereotype.Service;
 
@@ -17,15 +19,23 @@ import javax.naming.spi.DirStateFactory;
 public class TourScheduleCommandServiceImpl implements TourScheduleCommandService {
 
     private final TourScheduleRepository tourScheduleRepository;
+    private final TourRepository tourRepository;
     private final ExternalIamService externalIamService;
 
-    public TourScheduleCommandServiceImpl(TourScheduleRepository tourScheduleRepository, ExternalIamService externalIamService) {
+    public TourScheduleCommandServiceImpl(TourScheduleRepository tourScheduleRepository, TourRepository tourRepository, ExternalIamService externalIamService) {
         this.tourScheduleRepository = tourScheduleRepository;
+        this.tourRepository = tourRepository;
         this.externalIamService = externalIamService;
     }
 
     @Override
     public Result<TourSchedule, ApplicationError> handle(CreateTourScheduleCommand command) {
+
+        var result = this.tourRepository.findById(command.tourId().value());
+
+        if(result.isEmpty()) {
+            return Result.failure(ApplicationError.notFound("Tour", command.tourId().value().toString()));
+        }
 
         if(this.tourScheduleRepository.existsByTourIdAndDepartureDateTime(command.tourId(), command.departureDateTime())) {
             return Result.failure(ApplicationError.conflict(
