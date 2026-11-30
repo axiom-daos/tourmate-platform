@@ -15,6 +15,8 @@ public interface TourCommandService {
 
     Result<Tour, ApplicationError> handle(AddCheckpointToTourCommand command);
 
+    Result<Long, ApplicationError> handle(DeleteCheckpointCommand command);
+
     Result<Tour, ApplicationError> handle(PublishTourCommand command);
 
     Result<Tour, ApplicationError> handle(MakeTourUnavailableCommand command);
