@@ -50,4 +50,9 @@ public class TourScheduleRepositoryImpl implements TourScheduleRepository {
     public void deleteById(Long id) {
         this.tourSchedulePersistenceRepository.deleteById(id);
     }
+
+    @Override
+    public void deleteAllByTourId(TourId tourId) {
+        this.tourSchedulePersistenceRepository.deleteAllByTourId(tourId);
+    }
 }
