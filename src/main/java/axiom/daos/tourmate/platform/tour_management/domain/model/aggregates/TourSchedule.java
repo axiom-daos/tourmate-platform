@@ -53,13 +53,13 @@ public class TourSchedule extends AbstractDomainAggregateRoot<TourSchedule> {
             throw new IllegalStateException("Tour schedule is full");
         }
 
-        var newParticipant = new Participant(userId);
+        boolean alreadyRegistered = this.participants.stream().anyMatch(p -> p.getId().equals(userId));
 
-        if (this.participants.contains(newParticipant)) {
+        if (alreadyRegistered) {
             throw new IllegalArgumentException("Participant already registered");
         }
 
-        this.participants.add(newParticipant);
+        this.participants.add(new Participant(userId));
     }
 
     public void cancelParticipant(UserId userId) {
@@ -73,6 +73,19 @@ public class TourSchedule extends AbstractDomainAggregateRoot<TourSchedule> {
             throw new IllegalArgumentException("Participant not found in this schedule");
         }
 
+    }
+
+    public void changeDepartureDateTimeAndMaxCapacity(DepartureDateTime newDepartureDateTime, int newMaxCapacity) {
+
+        if(newDepartureDateTime.value().isBefore(this.departureDateTime.value())) {
+            throw new IllegalArgumentException("New departure datetime cannot be before than current departure datetime");
+        }
+        if(newMaxCapacity < 1) {
+            throw new IllegalArgumentException("New max capacity must be greater than 0");
+        }
+
+        this.departureDateTime = newDepartureDateTime;
+        this.maxCapacity = newMaxCapacity;
     }
 
     public void open() {

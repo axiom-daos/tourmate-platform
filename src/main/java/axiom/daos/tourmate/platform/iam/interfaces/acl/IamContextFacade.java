@@ -18,6 +18,7 @@ import java.util.List;
  * <p>Provides a simplified integration surface for creating users and querying identity data
  * without leaking IAM internal model details.</p>
  */
+
 @Service
 public class IamContextFacade {
     private final UserCommandService userCommandService;

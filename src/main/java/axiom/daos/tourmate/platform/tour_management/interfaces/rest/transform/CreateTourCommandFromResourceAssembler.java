@@ -12,7 +12,7 @@ public class CreateTourCommandFromResourceAssembler {
 
     public static CreateTourCommand toCommandFromResource(CreateTourResource resource) {
         return new CreateTourCommand(
-                new AgencyId(resource.agencyID()),
+                new AgencyId(resource.agencyId()),
                 new TourDetails(
                         resource.details().title(),
                         resource.details().description(),
