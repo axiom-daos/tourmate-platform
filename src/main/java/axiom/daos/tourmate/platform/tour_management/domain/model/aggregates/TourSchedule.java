@@ -3,6 +3,7 @@ package axiom.daos.tourmate.platform.tour_management.domain.model.aggregates;
 import axiom.daos.tourmate.platform.iam.domain.model.aggregates.User;
 import axiom.daos.tourmate.platform.shared.domain.model.aggregates.AbstractDomainAggregateRoot;
 import axiom.daos.tourmate.platform.tour_management.domain.model.entities.Participant;
+import axiom.daos.tourmate.platform.tour_management.domain.model.events.TourScheduleCreatedEvent;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.DepartureDateTime;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.TourId;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.TourScheduleStatus;
@@ -40,6 +41,8 @@ public class TourSchedule extends AbstractDomainAggregateRoot<TourSchedule> {
         this.maxCapacity = maxCapacity;
         this.participants = new ArrayList<>();
         this.status = TourScheduleStatus.OPENED;
+
+        this.registerDomainEvent(new TourScheduleCreatedEvent(this, this.tourId.value(), this.departureDateTime.value()));
     }
 
     public void addParticipant(UserId userId) {
