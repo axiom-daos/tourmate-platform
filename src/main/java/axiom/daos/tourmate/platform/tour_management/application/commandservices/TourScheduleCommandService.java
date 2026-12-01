@@ -13,6 +13,8 @@ public interface TourScheduleCommandService {
 
     Result<Long, ApplicationError> handle(DeleteTourScheduleCommand command);
 
+    Result<Long, ApplicationError> handle(DeleteAllTourSchedulesCommand command);
+
     Result<TourSchedule, ApplicationError> handle(OpenTourScheduleCommand command);
 
     Result<TourSchedule, ApplicationError> handle(CloseTourScheduleCommand command);
