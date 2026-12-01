@@ -2,6 +2,7 @@ package axiom.daos.tourmate.platform.tour_management.domain.model.aggregates;
 
 import axiom.daos.tourmate.platform.shared.domain.model.aggregates.AbstractDomainAggregateRoot;
 import axiom.daos.tourmate.platform.tour_management.domain.model.entities.Checkpoint;
+import axiom.daos.tourmate.platform.tour_management.domain.model.events.TourCreatedEvent;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.AgencyId;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.CheckpointId;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.TourDetails;
@@ -34,6 +35,8 @@ public class Tour extends AbstractDomainAggregateRoot<Tour> {
         this.tourDetails = tourDetails;
         this.checkpoints = new ArrayList<>();
         this.status = TourStatus.DRAFT;
+
+        this.registerDomainEvent(new TourCreatedEvent(this, this.agencyId.value(), this.tourDetails.title()));
     }
 
     public void publish() {
