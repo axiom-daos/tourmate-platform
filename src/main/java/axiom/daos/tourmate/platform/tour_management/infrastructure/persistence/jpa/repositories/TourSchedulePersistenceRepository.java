@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface TourSchedulePersistenceRepository extends JpaRepository<TourSchedulePersistenceEntity, Long> {
 
     boolean existsByTourIdAndDepartureDateTime(TourId tourId, DepartureDateTime departureDateTime);
+
+    void deleteAllByTourId(TourId tourId);
 }
