@@ -19,5 +19,7 @@ public interface TourScheduleRepository {
 
     TourSchedule save(TourSchedule tourSchedule);
 
+    void deleteAllByTourId(TourId tourId);
+
     void deleteById(Long id);
 }
