@@ -40,9 +40,15 @@ public class TouristMonitoringController {
             description = "Retrieves the progress of the tour execution in which the authenticated tourist is enrolled."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Tour progress retrieved"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Tourist role required"),
-            @ApiResponse(responseCode = "404", description = "No tour execution found for this tourist")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Tour progress retrieved"),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Forbidden - Tourist role required"),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "No tour execution found for this tourist")
     })
     public ResponseEntity<?> getMyTourProgress(HttpServletRequest request) {
         var actor = actorResolver.resolve(request);

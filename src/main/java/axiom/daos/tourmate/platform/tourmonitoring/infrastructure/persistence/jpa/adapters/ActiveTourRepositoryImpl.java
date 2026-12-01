@@ -2,6 +2,7 @@ package axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.j
 
 import axiom.daos.tourmate.platform.shared.infrastructure.events.DomainEventPublisher;
 import axiom.daos.tourmate.platform.tourmonitoring.domain.model.aggregates.ActiveTour;
+import axiom.daos.tourmate.platform.tourmonitoring.domain.model.valueobjects.TourGuideId;
 import axiom.daos.tourmate.platform.tourmonitoring.domain.repositories.ActiveTourRepository;
 import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.assemblers.ActiveTourPersistenceAssembler;
 import axiom.daos.tourmate.platform.tourmonitoring.infrastructure.persistence.jpa.repositories.ActiveTourPersistenceRepository;
@@ -44,6 +45,14 @@ public class ActiveTourRepositoryImpl  implements ActiveTourRepository {
     @Override
     public List<ActiveTour> findAll() {
         return activeTourPersistenceRepository.findAll().stream().map(ActiveTourPersistenceAssembler::toDomainFromPersistence).toList();
+    }
+
+    @Override
+    public List<ActiveTour> findByTourGuideId(Long tourGuideId) {
+        return activeTourPersistenceRepository.findByTourGuideId(new TourGuideId(tourGuideId))
+                .stream()
+                .map(ActiveTourPersistenceAssembler::toDomainFromPersistence)
+                .toList();
     }
 
     @Override
