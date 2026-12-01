@@ -6,12 +6,15 @@ import axiom.daos.tourmate.platform.tour_management.application.commandservices.
 import axiom.daos.tourmate.platform.tour_management.application.internal.outboundservices.acl.ExternalIamService;
 import axiom.daos.tourmate.platform.tour_management.domain.model.aggregates.TourSchedule;
 import axiom.daos.tourmate.platform.tour_management.domain.model.commands.*;
+import axiom.daos.tourmate.platform.tour_management.domain.model.events.TourScheduleCreatedEvent;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.DepartureDateTime;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.TourId;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.UserId;
 import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourRepository;
 import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourScheduleRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.naming.spi.DirStateFactory;
 
@@ -21,11 +24,13 @@ public class TourScheduleCommandServiceImpl implements TourScheduleCommandServic
     private final TourScheduleRepository tourScheduleRepository;
     private final TourRepository tourRepository;
     private final ExternalIamService externalIamService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public TourScheduleCommandServiceImpl(TourScheduleRepository tourScheduleRepository, TourRepository tourRepository, ExternalIamService externalIamService) {
+    public TourScheduleCommandServiceImpl(TourScheduleRepository tourScheduleRepository, TourRepository tourRepository, ExternalIamService externalIamService, ApplicationEventPublisher eventPublisher) {
         this.tourScheduleRepository = tourScheduleRepository;
         this.tourRepository = tourRepository;
         this.externalIamService = externalIamService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -47,6 +52,7 @@ public class TourScheduleCommandServiceImpl implements TourScheduleCommandServic
 
         try {
             tourSchedule = this.tourScheduleRepository.save(tourSchedule);
+            this.eventPublisher.publishEvent(new TourScheduleCreatedEvent(this, command.tourId().value(), command.departureDateTime().value()));
         } catch (Exception e) {
             return Result.failure(ApplicationError.unexpected("create-tour-schedule", e.getMessage()));
         }
@@ -89,6 +95,13 @@ public class TourScheduleCommandServiceImpl implements TourScheduleCommandServic
         } catch (Exception e) {
             return Result.failure(ApplicationError.unexpected("delete-tour-schedule", e.getMessage()));
         }
+    }
+
+    @Override
+    @Transactional
+    public Result<Long, ApplicationError> handle(DeleteAllTourSchedulesCommand command) {
+        tourScheduleRepository.deleteAllByTourId(new TourId(command.tourId()));
+        return Result.success(command.tourId());
     }
 
     @Override
