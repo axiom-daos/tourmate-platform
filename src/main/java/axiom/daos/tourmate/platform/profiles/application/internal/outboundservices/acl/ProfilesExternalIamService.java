@@ -10,11 +10,11 @@ import java.util.Optional;
  * Outbound ACL service that bridges the Profiles bounded context with the IAM bounded context.
  */
 @Service
-public class ExternalIamService {
+public class ProfilesExternalIamService {
 
     private final IamContextFacade iamContextFacade;
 
-    public ExternalIamService(IamContextFacade iamContextFacade) {
+    public ProfilesExternalIamService(IamContextFacade iamContextFacade) {
         this.iamContextFacade = iamContextFacade;
     }
 

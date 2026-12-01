@@ -1,7 +1,7 @@
 package axiom.daos.tourmate.platform.profiles.application.internal.commandservices;
 
 import axiom.daos.tourmate.platform.profiles.application.commandservices.ProfileCommandService;
-import axiom.daos.tourmate.platform.profiles.application.internal.outboundservices.acl.ExternalIamService;
+import axiom.daos.tourmate.platform.profiles.application.internal.outboundservices.acl.ProfilesExternalIamService;
 import axiom.daos.tourmate.platform.profiles.domain.model.aggregates.Profile;
 import axiom.daos.tourmate.platform.profiles.domain.model.commands.CreateProfileCommand;
 import axiom.daos.tourmate.platform.profiles.domain.model.commands.DeleteProfileCommand;
@@ -20,11 +20,11 @@ import org.springframework.stereotype.Service;
 public class ProfileCommandServiceImpl implements ProfileCommandService {
 
     private final ProfileRepository profileRepository;
-    private final ExternalIamService externalIamService;
+    private final ProfilesExternalIamService externalIamService;
 
     public ProfileCommandServiceImpl(
             ProfileRepository profileRepository,
-            ExternalIamService externalIamService
+            ProfilesExternalIamService externalIamService
     ) {
         this.profileRepository = profileRepository;
         this.externalIamService = externalIamService;

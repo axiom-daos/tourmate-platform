@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotNull;
 public record CreateTourResource(
         @NotNull(message = "agency ID is required")
         @Schema(description = "Agency identifier")
-        Long agencyID,
+        Long agencyId,
 
         @NotNull(message = "Tour details are required")
         @Schema(description = "Tour details")
