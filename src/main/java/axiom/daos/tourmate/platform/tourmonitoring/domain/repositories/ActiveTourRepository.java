@@ -8,6 +8,7 @@ import java.util.Optional;
 public interface ActiveTourRepository {
     Optional<ActiveTour> findById(Long id);
     List<ActiveTour> findAll();
+    List<ActiveTour> findByTourGuideId(Long tourGuideId);
     boolean existsById(Long id);
     void deleteById(Long id);
     ActiveTour save(ActiveTour activeTour);

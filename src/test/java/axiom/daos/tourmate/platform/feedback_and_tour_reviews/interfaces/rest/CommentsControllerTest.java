@@ -1,4 +1,3 @@
-
 package axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest;
 
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.commandservices.CommentCommandService;
@@ -15,6 +14,12 @@ import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.re
 import axiom.daos.tourmate.platform.shared.application.result.ApplicationError;
 import axiom.daos.tourmate.platform.shared.application.result.Result;
 
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.queryservices.ReviewQueryService;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.aggregates.Review;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.queries.GetReviewByIdQuery;
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.interfaces.rest.support.ReviewActorResolver;
+
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +28,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
 import java.util.List;
@@ -41,14 +50,43 @@ class CommentsControllerTest {
     @Mock
     private CommentQueryService queryService;
 
+    @Mock
+    private ReviewQueryService reviewQueryService;
+
+    @Mock
+    private ReviewActorResolver actorResolver;
+
     private CommentsController controller;
 
     @BeforeEach
     void setUp() {
+        SecurityContextHolder.clearContext();
         controller = new CommentsController(
                 commandService,
-                queryService
+                queryService,
+                reviewQueryService,
+                actorResolver
         );
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void authenticateTourist(Long userId) {
+        when(actorResolver.resolveTouristId()).thenReturn(Optional.of(userId));
+    }
+
+    private void findReviewOwnedBy(Long userId) {
+        var review = Review.reconstitute(9L, userId, 3L, 5, Instant.now());
+        when(reviewQueryService.handle(new GetReviewByIdQuery(9L)))
+                .thenReturn(Optional.of(review));
+    }
+
+    private void findExistingComment() {
+        when(queryService.handle(new GetCommentByIdQuery(7L)))
+                .thenReturn(Optional.of(existingComment()));
     }
 
     private Comment existingComment() {
@@ -135,6 +173,9 @@ class CommentsControllerTest {
 
     @Test
     void shouldCreateComment() {
+        authenticateTourist(1L);
+        findReviewOwnedBy(1L);
+
         when(commandService.handle(any(CreateCommentCommand.class)))
                 .thenReturn(Result.success(existingComment()));
 
@@ -159,6 +200,8 @@ class CommentsControllerTest {
 
     @Test
     void shouldRejectShortComment() {
+        authenticateTourist(1L);
+
         ResponseEntity<?> response = controller.createComment(
                 new CreateCommentResource(9L, "Mal")
         );
@@ -178,6 +221,10 @@ class CommentsControllerTest {
 
     @Test
     void shouldUpdateCommentContent() {
+        authenticateTourist(1L);
+        findExistingComment();
+        findReviewOwnedBy(1L);
+
         Comment comment = existingComment();
         comment.updateContent("Muy buena experiencia");
 
@@ -207,6 +254,9 @@ class CommentsControllerTest {
 
     @Test
     void shouldRejectDuplicateComment() {
+        authenticateTourist(1L);
+        findReviewOwnedBy(1L);
+
         when(commandService.handle(any(CreateCommentCommand.class)))
                 .thenReturn(
                         Result.failure(
@@ -236,6 +286,10 @@ class CommentsControllerTest {
 
     @Test
     void shouldDeleteComment() {
+        authenticateTourist(1L);
+        findExistingComment();
+        findReviewOwnedBy(1L);
+
         when(commandService.handle(any(DeleteCommentCommand.class)))
                 .thenReturn(Result.success(true));
 
@@ -248,5 +302,116 @@ class CommentsControllerTest {
 
         verify(commandService)
                 .handle(any(DeleteCommentCommand.class));
+    }
+    // Authorization and ownership scenarios.
+    @Test
+    void shouldRejectUnauthenticatedCreation() {
+        when(actorResolver.resolveTouristId()).thenReturn(Optional.empty());
+
+        var response = controller.createComment(
+                new CreateCommentResource(9L, "Excelente recorrido")
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        verifyNoInteractions(commandService, reviewQueryService);
+    }
+
+    @Test
+    void shouldRejectCreationByNonTourist() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "admin", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+                )
+        );
+        when(actorResolver.resolveTouristId()).thenReturn(Optional.empty());
+
+        var response = controller.createComment(
+                new CreateCommentResource(9L, "Excelente recorrido")
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        verifyNoInteractions(commandService, reviewQueryService);
+    }
+
+    @Test
+    void shouldRejectCreationForAnotherUsersReview() {
+        authenticateTourist(2L);
+        findReviewOwnedBy(1L);
+
+        var response = controller.createComment(
+                new CreateCommentResource(9L, "Excelente recorrido")
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        verifyNoInteractions(commandService);
+    }
+
+    @Test
+    void shouldRejectCreationForMissingReview() {
+        authenticateTourist(1L);
+        when(reviewQueryService.handle(new GetReviewByIdQuery(9L)))
+                .thenReturn(Optional.empty());
+
+        var response = controller.createComment(
+                new CreateCommentResource(9L, "Excelente recorrido")
+        );
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        verifyNoInteractions(commandService);
+    }
+
+    @Test
+    void shouldRejectUpdateUsingAnotherReviewIdToBypassOwnership() {
+        authenticateTourist(2L);
+        findExistingComment();
+        findReviewOwnedBy(1L);
+
+        // The existing comment belongs to review 9, not the supplied review 20.
+        var response = controller.updateComment(
+                7L, new CreateCommentResource(20L, "Comentario modificado")
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        verify(reviewQueryService).handle(new GetReviewByIdQuery(9L));
+        verifyNoMoreInteractions(reviewQueryService);
+        verifyNoInteractions(commandService);
+    }
+
+    @Test
+    void shouldRejectDeletionOfAnotherUsersComment() {
+        authenticateTourist(2L);
+        findExistingComment();
+        findReviewOwnedBy(1L);
+
+        var response = controller.deleteComment(7L);
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        verifyNoInteractions(commandService);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenUpdatingMissingComment() {
+        authenticateTourist(1L);
+        when(queryService.handle(new GetCommentByIdQuery(99L)))
+                .thenReturn(Optional.empty());
+
+        var response = controller.updateComment(
+                99L, new CreateCommentResource(9L, "Comentario modificado")
+        );
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        verifyNoInteractions(commandService, reviewQueryService);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenDeletingMissingComment() {
+        authenticateTourist(1L);
+        when(queryService.handle(new GetCommentByIdQuery(99L)))
+                .thenReturn(Optional.empty());
+
+        var response = controller.deleteComment(99L);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        verifyNoInteractions(commandService, reviewQueryService);
     }
 }

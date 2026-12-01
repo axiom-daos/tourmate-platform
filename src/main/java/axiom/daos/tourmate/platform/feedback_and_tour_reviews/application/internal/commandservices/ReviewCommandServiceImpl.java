@@ -1,6 +1,6 @@
-
 package axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.internal.commandservices;
 
+import axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.acl.ReviewEligibilityService;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.application.commandservices.ReviewCommandService;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.aggregates.Review;
 import axiom.daos.tourmate.platform.feedback_and_tour_reviews.domain.model.commands.CreateReviewCommand;
@@ -30,17 +30,21 @@ public class ReviewCommandServiceImpl implements ReviewCommandService {
 
     private final ReviewRepository reviewRepository;
     private final CommentRepository commentRepository;
+    private final ReviewEligibilityService reviewEligibilityService;
 
     public ReviewCommandServiceImpl(
             ReviewRepository reviewRepository,
-            CommentRepository commentRepository
+            CommentRepository commentRepository,
+            ReviewEligibilityService reviewEligibilityService
     ) {
         this.reviewRepository = reviewRepository;
         this.commentRepository = commentRepository;
+        this.reviewEligibilityService = reviewEligibilityService;
     }
 
     /**
-     * Crea una reseña si el usuario todavía no calificó el tour.
+     * Crea una reseña si el turista asistió a un tour finalizado
+     * y todavía no lo ha calificado.
      */
     @Override
     public Result<Review, ApplicationError> handle(
@@ -59,6 +63,16 @@ public class ReviewCommandServiceImpl implements ReviewCommandService {
                         ApplicationError.conflict(
                                 "Review",
                                 "El usuario ya registró una reseña para este tour."
+                        )
+                );
+            }
+
+            // Solo pueden calificar los turistas que asistieron a un tour finalizado.
+            if (!reviewEligibilityService.canReview(command.userId(), command.tourId())) {
+                return Result.failure(
+                        ApplicationError.businessRuleViolation(
+                                "Review eligibility",
+                                "Solo puedes publicar una reseña si asististe a un tour finalizado."
                         )
                 );
             }

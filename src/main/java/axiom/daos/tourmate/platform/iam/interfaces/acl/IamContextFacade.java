@@ -7,6 +7,7 @@ import axiom.daos.tourmate.platform.iam.domain.model.entities.Role;
 import axiom.daos.tourmate.platform.iam.domain.model.queries.GetUserByIdQuery;
 import axiom.daos.tourmate.platform.iam.domain.model.queries.GetUserByUsernameQuery;
 import org.apache.logging.log4j.util.Strings;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.List;
  * <p>Provides a simplified integration surface for creating users and querying identity data
  * without leaking IAM internal model details.</p>
  */
+@Service
 public class IamContextFacade {
     private final UserCommandService userCommandService;
     private final UserQueryService userQueryService;
@@ -58,6 +60,17 @@ public class IamContextFacade {
             return user.getId();
         }
         return 0L;
+    }
+
+    /**
+     *
+     * @param userId user identifier
+     * @return true if the user exists; otherwise, false.
+     */
+    public boolean existsUserById(Long userId) {
+        var getUserByIdQuery = new GetUserByIdQuery(userId);
+        var result = userQueryService.handle(getUserByIdQuery);
+        return result.isPresent();
     }
 
     /**
