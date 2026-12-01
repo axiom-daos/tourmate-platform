@@ -6,17 +6,23 @@ import axiom.daos.tourmate.platform.tour_management.application.commandservices.
 import axiom.daos.tourmate.platform.tour_management.domain.model.aggregates.Tour;
 import axiom.daos.tourmate.platform.tour_management.domain.model.commands.*;
 import axiom.daos.tourmate.platform.tour_management.domain.model.entities.Checkpoint;
+import axiom.daos.tourmate.platform.tour_management.domain.model.events.TourCreatedEvent;
+import axiom.daos.tourmate.platform.tour_management.domain.model.events.TourDeletedEvent;
 import axiom.daos.tourmate.platform.tour_management.domain.model.valueobjects.CheckpointId;
 import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TourCommandServiceImpl implements TourCommandService {
 
     private final TourRepository tourRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public TourCommandServiceImpl(TourRepository tourRepository) {
+    public TourCommandServiceImpl(TourRepository tourRepository, ApplicationEventPublisher eventPublisher) {
         this.tourRepository = tourRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -30,6 +36,7 @@ public class TourCommandServiceImpl implements TourCommandService {
 
         try {
             tour = this.tourRepository.save(tour);
+            this.eventPublisher.publishEvent(new TourCreatedEvent(this, command.agencyId().value(), command.tourDetails().title()));
         } catch (Exception e) {
             return Result.failure(ApplicationError.unexpected("create-tour", e.getMessage()));
         }
@@ -59,6 +66,7 @@ public class TourCommandServiceImpl implements TourCommandService {
 
 
     @Override
+    @Transactional
     public Result<Long, ApplicationError> handle(DeleteTourCommand command) {
         if(!this.tourRepository.existsById(command.id())) {
             return Result.failure(ApplicationError.notFound("Tour", command.id().toString()));
@@ -66,6 +74,8 @@ public class TourCommandServiceImpl implements TourCommandService {
 
         try {
             this.tourRepository.deleteById(command.id());
+
+            this.eventPublisher.publishEvent(new TourDeletedEvent(this, command.id()));
             return Result.success(command.id());
         } catch (Exception e) {
             return Result.failure(ApplicationError.unexpected("delete-tour", e.getMessage()));
