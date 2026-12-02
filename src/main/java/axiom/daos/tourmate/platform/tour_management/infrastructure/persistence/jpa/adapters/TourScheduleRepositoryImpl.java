@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@Transactional(readOnly = true)
 public class TourScheduleRepositoryImpl implements TourScheduleRepository {
 
     private final TourSchedulePersistenceRepository tourSchedulePersistenceRepository;
@@ -44,17 +45,20 @@ public class TourScheduleRepositoryImpl implements TourScheduleRepository {
     }
 
     @Override
+    @Transactional
     public TourSchedule save(TourSchedule tourSchedule) {
         var tourScheduleSaved = this.tourSchedulePersistenceRepository.save(TourSchedulePersistenceAssembler.toPersistenceFromDomain(tourSchedule));
         return TourSchedulePersistenceAssembler.toDomainFromPersistence(tourScheduleSaved);
     }
 
     @Override
+    @Transactional
     public void deleteById(Long id) {
         this.tourSchedulePersistenceRepository.deleteById(id);
     }
 
     @Override
+    @Transactional
     public void deleteAllByTourId(TourId tourId) {
         this.tourSchedulePersistenceRepository.deleteAllByTourId(tourId);
     }
