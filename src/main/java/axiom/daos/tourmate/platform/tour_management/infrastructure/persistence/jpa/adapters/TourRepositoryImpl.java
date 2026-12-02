@@ -5,6 +5,7 @@ import axiom.daos.tourmate.platform.tour_management.domain.repositories.TourRepo
 import axiom.daos.tourmate.platform.tour_management.infrastructure.persistence.jpa.assemblers.TourPersistenceAssembler;
 import axiom.daos.tourmate.platform.tour_management.infrastructure.persistence.jpa.repositories.TourPersistenceRepository;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,11 +20,13 @@ public class TourRepositoryImpl implements TourRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Tour> findById(Long id) {
         return this.tourPersistenceRepository.findById(id).map(TourPersistenceAssembler::toDomainFromPersistence);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Tour> findAll() {
         return this.tourPersistenceRepository.findAll().stream().map(TourPersistenceAssembler::toDomainFromPersistence).toList();
     }
