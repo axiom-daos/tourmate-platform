@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@Transactional(readOnly = true)
 public class TourRepositoryImpl implements TourRepository {
 
     private final TourPersistenceRepository tourPersistenceRepository;
@@ -42,12 +43,14 @@ public class TourRepositoryImpl implements TourRepository {
     }
 
     @Override
+    @Transactional
     public Tour save(Tour tour) {
         var saved = this.tourPersistenceRepository.save(TourPersistenceAssembler.toPersistenceFromDomain(tour));
         return TourPersistenceAssembler.toDomainFromPersistence(saved);
     }
 
     @Override
+    @Transactional
     public void deleteById(Long id) {
         this.tourPersistenceRepository.deleteById(id);
     }
