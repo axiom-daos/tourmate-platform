@@ -21,11 +21,13 @@ public class TourRepositoryImpl implements TourRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Tour> findById(Long id) {
         return this.tourPersistenceRepository.findById(id).map(TourPersistenceAssembler::toDomainFromPersistence);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Tour> findAll() {
         return this.tourPersistenceRepository.findAll().stream().map(TourPersistenceAssembler::toDomainFromPersistence).toList();
     }
